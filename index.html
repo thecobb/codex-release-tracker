@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Codex Release Radar</title>
+  <meta name="description" content="Track OpenAI Codex releases, developer changelog entries, prompt artifacts, feature flags, and metadata changes.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div>
+      <p class="eyebrow">Codex release intelligence</p>
+      <h1>Codex Release Radar</h1>
+      <p class="lede">A static GitHub Pages tracker for Codex CLI/app/model changes, security-sensitive updates, prompt artifacts, feature flags, and metadata drift.</p>
+    </div>
+    <nav class="header-links" aria-label="Related links">
+      <a href="https://github.com/openai/codex/releases">Codex GitHub releases</a>
+      <a href="https://developers.openai.com/codex/changelog">OpenAI Codex changelog</a>
+      <a href="https://github.com/marckrenn/claude-code-changelog">Claude Code inspiration</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="panel source-panel" aria-live="polite">
+      <div>
+        <h2>Release source</h2>
+        <p id="load-status">Loading local Codex release index…</p>
+      </div>
+      <form id="source-form" class="source-form">
+        <label>
+          GitHub repo
+          <input id="repo-input" name="repo" type="text" value="openai/codex" placeholder="owner/repo" autocomplete="off">
+        </label>
+        <label>
+          Changelog URL
+          <input id="changelog-input" name="changelog" type="url" value="https://developers.openai.com/codex/changelog" placeholder="https://developers.openai.com/codex/changelog">
+        </label>
+        <div class="source-actions">
+          <button id="apply-source" type="submit">Reload from repo</button>
+          <button id="reset-source" type="button">Reset Codex</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel status-panel" aria-live="polite">
+      <div>
+        <h2>View window</h2>
+        <p>Use the bundled index for fast loads, or fetch live GitHub releases for a different repo directly in your browser.</p>
+      </div>
+      <div class="status-actions">
+        <button id="load-default" type="button">Last 3 months</button>
+        <button id="load-all" type="button">Load all releases</button>
+        <button id="refresh-live" type="button" title="Fetches current GitHub API release data for the selected repo.">Try live refresh</button>
+      </div>
+    </section>
+
+    <section class="summary-grid" id="summary-grid" hidden>
+      <article class="stat-card">
+        <span class="stat-label">Latest</span>
+        <strong id="latest-version">—</strong>
+        <span id="latest-date">—</span>
+      </article>
+      <article class="stat-card">
+        <span class="stat-label">Showing</span>
+        <strong id="showing-count">—</strong>
+        <span id="showing-mode">—</span>
+      </article>
+      <article class="stat-card high">
+        <span class="stat-label">High attention</span>
+        <strong id="high-count">—</strong>
+        <span>security/model/platform signals</span>
+      </article>
+      <article class="stat-card medium">
+        <span class="stat-label">Codex artifacts</span>
+        <strong id="artifact-count">—</strong>
+        <span id="artifact-label">prompt files / flags</span>
+      </article>
+    </section>
+
+    <section class="controls panel" id="controls" hidden>
+      <div class="control-row">
+        <label>
+          Search releases
+          <input id="search" type="search" placeholder="sandbox, GPT-5.5, prompt, MCP, Windows…">
+        </label>
+        <label>
+          Importance
+          <select id="importance-filter">
+            <option value="all">All</option>
+            <option value="high">High attention</option>
+            <option value="medium">Medium or higher</option>
+            <option value="routine">Routine only</option>
+          </select>
+        </label>
+        <label>
+          Release type
+          <select id="release-type">
+            <option value="stable">Stable releases</option>
+            <option value="all">Stable + prereleases</option>
+            <option value="prerelease">Prereleases only</option>
+          </select>
+        </label>
+      </div>
+      <div class="chips" role="group" aria-label="Quick filters">
+        <button class="chip" data-filter="security" type="button">Security / sandbox</button>
+        <button class="chip" data-filter="model" type="button">Models</button>
+        <button class="chip" data-filter="prompts" type="button">Prompts</button>
+        <button class="chip" data-filter="flags" type="button">Feature flags</button>
+        <button class="chip" data-filter="tools" type="button">Tools / MCP</button>
+        <button class="chip" data-filter="codex-platform" type="button">CLI / app / IDE</button>
+        <button class="chip" data-filter="quality" type="button">Reliability / UX</button>
+        <button class="chip clear" data-filter="clear" type="button">Clear chips</button>
+      </div>
+    </section>
+
+    <section class="panel digest" id="digest" hidden>
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Prioritized digest</p>
+          <h2>What to inspect first</h2>
+        </div>
+        <p>Ranked by security wording, model changes, prompt/flag churn, platform migrations, and Codex surface-area changes.</p>
+      </div>
+      <div id="digest-list" class="digest-list"></div>
+    </section>
+
+    <section class="panel artifacts" id="artifacts" hidden>
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Codex-specific archive</p>
+          <h2>Prompt, feature flag, and metadata snapshots</h2>
+        </div>
+        <p>Generated from public files in <code>openai/codex</code>. For other repos, this panel stays in generic release-tracker mode.</p>
+      </div>
+      <div id="artifact-summary" class="artifact-summary"></div>
+      <div id="artifact-links" class="artifact-links"></div>
+      <div class="artifact-columns">
+        <div>
+          <h3>Prompt artifacts</h3>
+          <div id="prompt-artifacts" class="mini-list"></div>
+        </div>
+        <div>
+          <h3>Feature flags</h3>
+          <div id="feature-flags" class="mini-list flags-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel compare" id="compare" hidden>
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Compare</p>
+          <h2>Changes between releases</h2>
+        </div>
+        <p>Pick two stable tags to summarize releases after the older tag through the newer tag.</p>
+      </div>
+      <div class="compare-controls">
+        <label>From <select id="compare-from"></select></label>
+        <label>To <select id="compare-to"></select></label>
+      </div>
+      <div id="compare-output" class="compare-output"></div>
+    </section>
+
+    <section class="panel changelog" id="changelog" hidden>
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">OpenAI developer changelog</p>
+          <h2>Product-level Codex updates</h2>
+        </div>
+        <p>CLI releases are GitHub-based; app, model, web, API, and Chrome-extension notes often land in the developer changelog.</p>
+      </div>
+      <div id="changelog-list" class="changelog-list"></div>
+    </section>
+
+    <section class="release-list" id="release-list" hidden aria-label="Codex releases"></section>
+  </main>
+
+  <footer>
+    <p>Built as a GitHub Pages-safe Codex remake of the OpenClaw tracker, with Claude Code Changelog-style prompt/flag/metadata archive generation.</p>
+  </footer>
+
+  <template id="release-template">
+    <article class="release-card">
+      <div class="release-main">
+        <div class="release-title-line">
+          <h3><a class="release-link"></a></h3>
+          <span class="importance-badge"></span>
+          <span class="pre-badge" hidden>prerelease</span>
+        </div>
+        <p class="release-meta"></p>
+        <p class="headline"></p>
+        <div class="reason-list"></div>
+      </div>
+      <details>
+        <summary>Top changes and signals</summary>
+        <ul class="top-items"></ul>
+      </details>
+    </article>
+  </template>
+
+  <script src="app.js" type="module"></script>
+</body>
+</html>
