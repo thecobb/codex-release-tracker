@@ -21,12 +21,23 @@ export function githubHeaders({ token = process.env.GITHUB_TOKEN, userAgent = 'c
 }
 
 export async function fetchJson(url, options = {}) {
-  const res = await fetch(url, { headers: githubHeaders(options) });
-  if (!res.ok) {
-    const body = await res.text().catch(() => '');
-    throw new Error(`${res.status} ${res.statusText} for ${url}${body ? `: ${body.slice(0, 200)}` : ''}`);
+  const { retries = 3, retryDelayMs = 2000 } = options;
+  for (let attempt = 0; ; attempt++) {
+    let error;
+    try {
+      const res = await fetch(url, { headers: githubHeaders(options) });
+      if (res.ok) return await res.json();
+      const body = await res.text().catch(() => '');
+      error = new Error(`${res.status} ${res.statusText} for ${url}${body ? `: ${body.slice(0, 200)}` : ''}`);
+      // A 4xx is GitHub's answer (a missing file, a used-up rate limit).
+      if (res.status < 500) attempt = retries;
+    } catch (err) {
+      // The connection or the body was cut off.
+      error = new Error(`${err.message} for ${url}`, { cause: err });
+    }
+    if (attempt >= retries) throw error;
+    await new Promise(resolve => setTimeout(resolve, retryDelayMs * 2 ** attempt));
   }
-  return res.json();
 }
 
 export async function fetchText(url, options = {}) {
@@ -36,11 +47,13 @@ export async function fetchText(url, options = {}) {
   return res.text();
 }
 
-export async function fetchAllReleases({ owner, repo, maxPages = 50, perPage = 100, token, userAgent } = {}) {
+// 30 per page: openai/codex releases carry so many assets that GitHub often
+// times out on pages of 100.
+export async function fetchAllReleases({ owner, repo, maxPages = 200, perPage = 30, ...options } = {}) {
   const releases = [];
   for (let page = 1; page <= maxPages; page++) {
     const url = `https://api.github.com/repos/${owner}/${repo}/releases?per_page=${perPage}&page=${page}`;
-    const batch = await fetchJson(url, { token, userAgent });
+    const batch = await fetchJson(url, options);
     if (!Array.isArray(batch) || batch.length === 0) break;
     releases.push(...batch);
     if (batch.length < perPage) break;
