@@ -73,9 +73,9 @@ Environment variables used by `scripts/build-data.mjs`:
 | `TRACK_REPO` | `openai/codex` | GitHub repo to index. |
 | `CODEX_CHANGELOG_URL` | `https://developers.openai.com/codex/changelog` | Product changelog URL. |
 | `MONTHS_DEFAULT` | `3` | Default UI window. |
-| `MAX_RELEASE_PAGES` | `50` | GitHub releases pages to fetch. |
+| `MAX_RELEASE_PAGES` | `200` | GitHub releases pages to fetch, 30 releases each. |
 | `ARTIFACT_TAG_LIMIT` | `16` | Stable Codex tags to inspect for prompt/flag metadata. |
-| `GITHUB_TOKEN` | optional | Raises API rate limit in Actions/local builds. |
+| `GITHUB_TOKEN` | optional | Raises API rate limit in Actions/local builds. Needed for `openai/codex`: without it GitHub lists only the first 1,000 releases. |
 
 ## Browser repo switcher
 
